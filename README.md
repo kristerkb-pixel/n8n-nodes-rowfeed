@@ -6,7 +6,7 @@ n8n community node for [Rowfeed](https://apify.com/rowfeed) Apify Actors: SEO, k
 
 | Operation | What you get | Price (paid to Apify, per event) |
 |---|---|---|
-| Keyword Search Volume | Google/Bing volume, CPC, competition, trend for a few keywords | $0.04 per lookup + $0.003 per keyword |
+| Keyword Search Volume | Google/Bing volume, CPC, competition, trend for a few keywords | $0.04 per lookup ($0.16 for 101 to 1,000 keywords) + $0.003 per keyword |
 | Keyword Search Volume (Bulk) | the same for big lists | $0.60 per 1,000 keywords |
 | Google Maps Leads | businesses with phone, website, rating, optional e-mails | from $0.002 per place |
 | Website Contacts | company e-mails, phones, socials, contact forms | $0.002 per website |
@@ -17,12 +17,12 @@ n8n community node for [Rowfeed](https://apify.com/rowfeed) Apify Actors: SEO, k
 | Google Maps Reviews, YouTube Transcript | reviews and transcripts | see each Actor |
 | Run Any Rowfeed Actor | any Actor from apify.com/rowfeed with your own JSON input | see each Actor |
 
-Each operation takes a list (one entry per line), plus location and language where it matters. **Additional Input (JSON)** passes any other field from the Actor's input. The node starts the run, waits for it to finish and returns one n8n item per result row. It also works as a tool for the n8n AI Agent.
+Each operation takes a list (one entry per line), plus location and language where it matters. Commas stay part of a place, search or keyword. If a run stops early, you still get the rows it delivered, and every row then has a `rowfeed_warning` field with the reason. **Additional Input (JSON)** passes any other field from the Actor's input. The node starts the run, waits for it to finish and returns one n8n item per result row. It also works as a tool for the n8n AI Agent.
 
 ## Setup
 
 1. In n8n: Settings > Community Nodes > Install > `n8n-nodes-rowfeed`.
-2. Create a **Rowfeed (Apify) API** credential with your Apify API token (Apify Console > Settings > API & Integrations). A free Apify account works for the examples; live data needs any paid Apify plan for most Actors.
+2. Create a **Rowfeed (Apify) API** credential with your Apify API token (Apify Console > Settings > API & Integrations). A free Apify account works for the examples; some Actors also include free live runs every month (500 keywords, 100 domains for authority or traffic). For more you need a paid Apify plan (any plan).
 3. Add the **Rowfeed** node, pick an operation and run.
 
 Runs are billed to your own Apify account at each Actor's pay-per-event price; there is no other fee.

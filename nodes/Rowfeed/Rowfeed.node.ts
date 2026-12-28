@@ -14,9 +14,9 @@ const API = 'https://api.apify.com/v2';
 // One entry per Rowfeed Actor: the input field that takes the list, and whether it accepts location + language.
 interface Op { name: string; actor: string; field: string; label: string; placeholder: string; geo: boolean; description: string }
 export const OPS: Record<string, Op> = {
-	keywordVolume: { name: 'Keyword Search Volume', actor: 'keyword-search-volume', field: 'keywords', label: 'Keywords', placeholder: 'running shoes\ntrail running shoes', geo: true, description: 'Google/Bing monthly search volume, CPC, competition and trend. Best for small lists ($0.04 per lookup + $0.003 per keyword).' },
+	keywordVolume: { name: 'Keyword Search Volume', actor: 'keyword-search-volume', field: 'keywords', label: 'Keywords', placeholder: 'running shoes\ntrail running shoes', geo: true, description: 'Google/Bing monthly search volume, CPC, competition and trend. Best for small lists ($0.04 per lookup, $0.16 for 101 to 1,000 keywords, + $0.003 per keyword).' },
 	keywordVolumeBulk: { name: 'Keyword Search Volume (Bulk)', actor: 'keyword-search-volume-bulk', field: 'keywords', label: 'Keywords', placeholder: 'running shoes\ntrail running shoes', geo: true, description: 'Same data for big lists: $0.60 per batch of up to 1,000 keywords' },
-	googleMaps: { name: 'Google Maps Leads', actor: 'google-maps-scraper', field: 'searches', label: 'Searches', placeholder: 'dentist in Austin, TX', geo: false, description: 'Businesses from Google Maps with phone, website, rating; optional e-mails' },
+	googleMaps: { name: 'Google Maps Leads', actor: 'google-maps-scraper', field: 'searches', label: 'Searches', placeholder: 'dentist in Austin TX', geo: false, description: 'Businesses from Google Maps with phone, website, rating; optional e-mails' },
 	websiteContacts: { name: 'Website Contacts (E-mails, Phones)', actor: 'website-contact-finder', field: 'websites', label: 'Websites', placeholder: 'example.com', geo: false, description: 'Company e-mails, phones, social profiles and contact forms from websites' },
 	companyEnrichment: { name: 'Company Enrichment by Domain', actor: 'company-enrichment-by-domain', field: 'domains', label: 'Domains', placeholder: 'stripe.com', geo: false, description: 'Company profile from a domain: name, socials, tech stack, mail provider' },
 	impressum: { name: 'Impressum / Company Data (DE, AT, CH)', actor: 'impressum-scraper', field: 'websites', label: 'Websites', placeholder: 'zalando.de', geo: false, description: 'Legal name, address, HRB number, VAT ID (VIES-checked), managing directors' },
@@ -89,7 +89,7 @@ const properties: INodeProperties[] = [
 			{
 				name: "Keyword Search Volume",
 				value: "keywordVolume",
-				description: "Google/Bing monthly search volume, CPC, competition and trend. Best for small lists ($0.04 per lookup + $0.003 per keyword).",
+				description: "Google/Bing monthly search volume, CPC, competition and trend. Best for small lists ($0.04 per lookup, $0.16 for 101 to 1,000 keywords, + $0.003 per keyword).",
 				action: "Keyword search volume",
 			},
 			{
@@ -138,8 +138,8 @@ const properties: INodeProperties[] = [
 		typeOptions: { rows: 4 },
 		default: '',
 		required: true,
-		placeholder: 'One per line (or comma-separated)',
-		description: 'The keywords, websites, domains, searches or URLs to look up, one per line',
+		placeholder: 'One per line',
+		description: 'The keywords, websites, domains, searches, places or URLs to look up, one per line. Commas also separate websites, domains and videos.',
 		displayOptions: { hide: { operation: ['custom'] } },
 	},
 	{
@@ -147,8 +147,8 @@ const properties: INodeProperties[] = [
 		name: 'location',
 		type: 'string',
 		default: 'United States',
-		description: 'Country, region or city, e.g. Germany or London',
-		displayOptions: { show: { operation: ["keywordVolume", "keywordVolumeBulk", "serp", "websiteTraffic", "competitorKeywords"] } },
+		description: 'Country, region or city, e.g. Germany or London. For Google Maps, give the city here or in the search itself.',
+		displayOptions: { show: { operation: ["googleMaps", "keywordVolume", "keywordVolumeBulk", "serp", "websiteTraffic", "competitorKeywords"] } },
 	},
 	{
 		displayName: 'Language',
@@ -184,9 +184,13 @@ const properties: INodeProperties[] = [
 	},
 ];
 
-function toList(v: unknown): string[] {
-	const parts = Array.isArray(v) ? v.map(String) : String(v ?? '').split(/\r?\n|,/);
-	return parts.map((p) => p.trim()).filter(Boolean);
+// A comma is part of a place, a search or a keyword ("Eiffel Tower, Paris"), but separates websites, domains and videos.
+const COMMA_LISTS = ['websites', 'domains', 'targets', 'startUrls', 'videos'];
+
+export function toList(v: unknown, field: string): string[] {
+	const parts = Array.isArray(v) ? v.map(String) : String(v ?? '').split(COMMA_LISTS.includes(field) ? /\r?\n|,/ : /\r?\n/);
+	// The Maps Actor itself splits searches at commas, so "dentist in Austin, TX" goes in as "dentist in Austin TX".
+	return parts.map((p) => (field === 'searches' ? p.replace(/,/g, ' ') : p).replace(/\s+/g, ' ').trim()).filter(Boolean);
 }
 
 export class Rowfeed implements INodeType {
@@ -217,11 +221,13 @@ export class Rowfeed implements INodeType {
 				if (!actor) throw new NodeOperationError(this.getNode(), 'Enter the Actor name, e.g. luma-events-scraper', { itemIndex: i });
 				const input: IDataObject = {};
 				if (op) {
-					const list = toList(this.getNodeParameter('list', i));
+					const list = toList(this.getNodeParameter('list', i), op.field);
 					if (!list.length) throw new NodeOperationError(this.getNode(), `Add at least one entry to ${op.label}`, { itemIndex: i });
 					input[op.field] = list;
+					if (op.geo || operation === 'googleMaps') {
+						input.location = this.getNodeParameter('location', i, 'United States') as string;
+					}
 					if (op.geo) {
-						input.location = this.getNodeParameter('location', i) as string;
 						input.language = this.getNodeParameter('language', i) as string;
 					}
 				}
@@ -249,7 +255,10 @@ export class Rowfeed implements INodeType {
 				if (run.status !== 'SUCCEEDED' && !rows.length) {
 					throw new NodeOperationError(this.getNode(), `Run ${run.status}: ${run.statusMessage ?? 'see the run in your Apify account'}`, { itemIndex: i });
 				}
-				for (const r of rows) out.push({ json: r, pairedItem: { item: i } });
+				// A run that stopped early still has paid-for rows: hand them on, but say that they are not the full result.
+				const warning = run.status === 'SUCCEEDED' ? undefined
+					: `Incomplete result: the run ended with status ${run.status} (${run.statusMessage ?? 'no message'}). Run ${run.id} in your Apify account.`;
+				for (const r of rows) out.push({ json: warning ? { ...r, rowfeed_warning: warning } : r, pairedItem: { item: i } });
 			} catch (error) {
 				if (this.continueOnFail()) {
 					out.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
