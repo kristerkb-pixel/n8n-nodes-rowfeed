@@ -19,6 +19,10 @@ n8n community node for [Rowfeed](https://apify.com/rowfeed) Apify Actors: SEO, k
 
 Each operation takes a list (one entry per line), plus location and language where it matters. Commas stay part of a place, search or keyword. If a run stops early, you still get the rows it delivered, and every row then has a `rowfeed_warning` field with the reason. **Additional Input (JSON)** passes any other field from the Actor's input. The node starts the run, waits for it to finish and returns one n8n item per result row. It also works as a tool for the n8n AI Agent.
 
+## Templates
+
+- [Create link outreach Gmail drafts](https://n8n.io/workflows/26897-create-link-outreach-gmail-drafts-with-apify-openai-and-google-sheets/): sites that link to your competitors but not to you, with contacts and an AI-written draft for each. It uses n8n's Apify node, so it also runs without this package.
+
 ## Setup
 
 1. In n8n: Settings > Community Nodes > Install > `n8n-nodes-rowfeed`.
